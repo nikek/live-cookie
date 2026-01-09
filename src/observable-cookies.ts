@@ -98,14 +98,14 @@ class CachedCookieStore {
     }
   }
 
-  update = (name: string | undefined, currentValue: string | null) => {
+  private _update = (name: string | undefined, currentValue: string | null) => {
     if (!name) return;
     if (this.listeners.has(name)) {
       this.cache.set(name, currentValue);
       this.listeners.notify(name);
     }
   };
-  delete = (name: string | undefined) => {
+  private _delete = (name: string | undefined) => {
     if (!name) return;
     if (this.listeners.has(name)) {
       this.cache.set(name, null);
@@ -115,10 +115,10 @@ class CachedCookieStore {
 
   handleChange = (event: CookieChangeEvent) => {
     event.changed.forEach((changedCookie) => {
-      this.update(changedCookie.name, changedCookie.value ?? null);
+      this._update(changedCookie.name, changedCookie.value ?? null);
     });
     event.deleted.forEach((deletedCookie) => {
-      this.delete(deletedCookie.name);
+      this._delete(deletedCookie.name);
     });
   };
 
@@ -167,21 +167,21 @@ class CachedCookieStore {
     return value;
   }
 
+  // TODO: handle options like path, domain, expires, secure, sameSite
+  // TODO: mimic Cookie Store API
   set(name: string, value: string | null) {
     if (this.hasCookieStore) {
-      if (value) {
-        cookieStore.set(name, value);
-      } else {
-        cookieStore.delete(name);
-      }
+      cookieStore.set(name, value ?? "");
     } else {
-      if (value) {
-        document.cookie = `${name}=${encodeURIComponent(
-          value ?? ""
-        )}; path=/; SameSite=Lax`;
-      } else {
-        document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
-      }
+      document.cookie = `${name}=${encodeURIComponent(value ?? "")}`;
+    }
+  }
+
+  delete(name: string) {
+    if (this.hasCookieStore) {
+      cookieStore.delete(name);
+    } else {
+      document.cookie = `${name}=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
     }
   }
 }
