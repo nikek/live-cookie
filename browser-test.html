@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Observable Cookies Test</title>
+  </head>
+  <body>
+    <h1>Observable Cookies Browser Test</h1>
+    <p>Open DevTools Console to interact with the observable-cookies API</p>
+
+    <div id="info">
+      <h2>Available in Console:</h2>
+      <ul>
+        <li><code>cachedCookieStore</code> - The main cookie store instance</li>
+        <li><code>cachedCookieStore.get(name)</code> - Get a cookie value</li>
+        <li><code>cachedCookieStore.set(name, value)</code> - Set a cookie</li>
+        <li><code>cachedCookieStore.delete(name)</code> - Delete a cookie</li>
+        <li><code>cachedCookieStore.subscribe(name)(callback)</code> - Subscribe to cookie changes</li>
+      </ul>
+    </div>
+
+    <script type="module">
+      // Import the observable-cookies module
+      import { cachedCookieStore } from './src/observable-cookies.ts';
+
+      // Make it available globally for console access
+      window.cachedCookieStore = cachedCookieStore;
+
+      console.log('✅ cachedCookieStore is now available in the console!');
+      console.log('Try: cachedCookieStore.set("test", "value")');
+    </script>
+  </body>
+</html>

@@ -32,7 +32,7 @@ class ScopedListeners {
     if (!this.nameMap.has(name)) {
       return;
     }
-    this.nameMap.get(name)!.forEach((callback) => callback());
+    this.nameMap.get(name)!.forEach(callback => callback());
   }
 
   has = this.nameMap.has.bind(this.nameMap);
@@ -41,9 +41,9 @@ class ScopedListeners {
 
 // Get cookie value from document.cookie, sync and blocking
 function getCookieFromDocument(name: string): string | null {
-  const cookies = document.cookie.split(";");
+  const cookies = document.cookie.split(';');
   for (const cookie of cookies) {
-    const [key, value] = cookie.trim().split("=");
+    const [key, value] = cookie.trim().split('=');
     if (key === name) {
       return decodeURIComponent(value);
     }
@@ -58,9 +58,23 @@ function getCookieFromDocument(name: string): string | null {
 class CachedCookieStore {
   private cache: Map<string, string | null> = new Map();
   private listeners: ScopedListeners = new ScopedListeners();
-  private hasCookieStore: boolean = !!cookieStore;
-  private pollingIntervalId: number | null = null;
-  private previousValue: string = "";
+  private hasCookieStore: boolean = this.detectCookieStoreSupport();
+  private pollingIntervalId: ReturnType<typeof setInterval> | null = null;
+  private previousValue: string = '';
+
+  // WebKit reports having cookieStore but it's broken, so we need to test it
+  private detectCookieStoreSupport(): boolean {
+    if (!('cookieStore' in window)) {
+      return false;
+    }
+    // WebKit/Safari has a broken/incomplete cookieStore implementation
+    // Detect WebKit and force fallback
+    const isWebKit = /WebKit/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+    if (isWebKit) {
+      return false;
+    }
+    return true;
+  }
 
   subscribe(name: string) {
     return (callback: () => void) => {
@@ -88,7 +102,7 @@ class CachedCookieStore {
   teardownBrowserListener() {
     if (this.hasCookieStore) {
       // Use Cookie Store API for modern browsers
-      cookieStore.removeEventListener("change", this.handleChange);
+      cookieStore.removeEventListener('change', this.handleChange);
     } else {
       // Fallback to polling for browsers without Cookie Store API
       if (this.pollingIntervalId) {
@@ -114,10 +128,10 @@ class CachedCookieStore {
   };
 
   handleChange = (event: CookieChangeEvent) => {
-    event.changed.forEach((changedCookie) => {
+    event.changed.forEach(changedCookie => {
       this._update(changedCookie.name, changedCookie.value ?? null);
     });
-    event.deleted.forEach((deletedCookie) => {
+    event.deleted.forEach(deletedCookie => {
       this._delete(deletedCookie.name);
     });
   };
@@ -125,7 +139,7 @@ class CachedCookieStore {
   setupBrowserListener() {
     if (this.hasCookieStore) {
       // Use Cookie Store API for modern browsers
-      cookieStore.addEventListener("change", this.handleChange);
+      cookieStore.addEventListener('change', this.handleChange);
     } else {
       // Fallback to polling for browsers without Cookie Store API
       this.pollingIntervalId = setInterval(() => {
@@ -134,11 +148,11 @@ class CachedCookieStore {
           // Something changed in document.cookie
           this.previousValue = currentValue;
           // Parse cookies and check which ones changed
-          const cookies = currentValue.split(";").map((c) => c.trim());
+          const cookies = currentValue.split(';').map(c => c.trim());
 
           // Check for changed cookies
           for (const cookie of cookies) {
-            const [name, value] = cookie.trim().split("=");
+            const [name, value] = cookie.trim().split('=');
             const decodedValue = decodeURIComponent(value);
             if (this.cache.has(name) && this.cache.get(name) !== decodedValue) {
               this.cache.set(name, decodedValue);
@@ -148,7 +162,7 @@ class CachedCookieStore {
 
           // Check for deleted cookies
           for (const name of this.cache.keys()) {
-            if (!cookies.some((c) => c.startsWith(name + "="))) {
+            if (!cookies.some(c => c.startsWith(name + '='))) {
               this.cache.set(name, null);
               this.listeners.notify(name);
             }
@@ -169,19 +183,34 @@ class CachedCookieStore {
 
   // TODO: handle options like path, domain, expires, secure, sameSite
   // TODO: mimic Cookie Store API
-  set(name: string, value: string | null) {
+  async set(name: string, value: string | null) {
     if (this.hasCookieStore) {
-      cookieStore.set(name, value ?? "");
+      await cookieStore.set(name, value ?? '');
     } else {
-      document.cookie = `${name}=${encodeURIComponent(value ?? "")}`;
+      document.cookie = `${name}=${encodeURIComponent(value ?? '')}`;
+      // Update cache and notify listeners immediately for fallback mode
+      const encodedValue = value ?? '';
+      if (this.listeners.has(name)) {
+        this.cache.set(name, encodedValue);
+        this.listeners.notify(name);
+      }
+      // Update previousValue to reflect the change
+      this.previousValue = document.cookie;
     }
   }
 
-  delete(name: string) {
+  async delete(name: string) {
     if (this.hasCookieStore) {
-      cookieStore.delete(name);
+      await cookieStore.delete(name);
     } else {
       document.cookie = `${name}=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+      // Update cache and notify listeners immediately for fallback mode
+      if (this.listeners.has(name)) {
+        this.cache.set(name, null);
+        this.listeners.notify(name);
+      }
+      // Update previousValue to reflect the change
+      this.previousValue = document.cookie;
     }
   }
 }
